@@ -200,3 +200,29 @@ scripts/run_harness.py        writes evidence/harness.json
 tests/                        32 tests, including the zero-wrong-table guard
 evidence/harness.json         the run behind every number above
 ```
+
+## Run it in one command
+
+```bash
+docker build -t nile-drift-agent .
+docker run --rm nile-drift-agent      # runs the tests and the harness, exits non-zero if a wrong table is ever "repaired"
+```
+
+Without Docker: `make test` then `make verify` (needs Python 3.10+ and nothing else).
+
+## More than the README
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - the stages, why verification
+  runs after repair, and where the approach stops working.
+- `evidence/harness.json` - the run behind every number in the table above,
+  including the timestamp, the Python version and every per-scenario verdict.
+- `evidence/coverage.json` - line coverage of `src/` (`make coverage`, 92.9% at
+  the time of writing, measured with the standard library, not a coverage
+  package).
+
+## Cost and limits of the tool itself
+
+- In memory, single process: a 60-row scenario is milliseconds, and a
+  multi-gigabyte file is out of scope (no streaming).
+- No parallelism: scenarios run one after another in the harness.
+- Peak memory for the full harness is under 100 MB.

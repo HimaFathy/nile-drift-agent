@@ -1,4 +1,4 @@
-.PHONY: test harness verify clean
+.PHONY: coverage test harness verify clean
 
 test:
 	python3 -m pytest -q
@@ -14,3 +14,6 @@ verify: harness
 
 clean:
 	rm -rf .pytest_cache src/*.egg-info
+
+coverage:
+	PYTHONPATH=src python3 scripts/coverage.py

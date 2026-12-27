@@ -1,0 +1,44 @@
+{
+  "files": {
+    "src/nile_drift/__init__.py": {
+      "lines": 7,
+      "covered": 7,
+      "pct": 100.0
+    },
+    "src/nile_drift/agent.py": {
+      "lines": 184,
+      "covered": 155,
+      "pct": 84.2
+    },
+    "src/nile_drift/contract.py": {
+      "lines": 26,
+      "covered": 26,
+      "pct": 100.0
+    },
+    "src/nile_drift/detect.py": {
+      "lines": 89,
+      "covered": 86,
+      "pct": 96.6
+    },
+    "src/nile_drift/diagnose.py": {
+      "lines": 146,
+      "covered": 131,
+      "pct": 89.7
+    },
+    "src/nile_drift/harness.py": {
+      "lines": 235,
+      "covered": 227,
+      "pct": 96.6
+    },
+    "src/nile_drift/profile.py": {
+      "lines": 98,
+      "covered": 97,
+      "pct": 99.0
+    }
+  },
+  "total": {
+    "lines": 785,
+    "covered": 729,
+    "pct": 92.9
+  }
+}

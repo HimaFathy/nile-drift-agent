@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If this project helped your work, cite it as below."
+title: "nile-drift-agent"
+abstract: "A contract-first repair agent for drifted CSV loads that refuses to guess"
+authors:
+  - family-names: Fathy
+    given-names: Ebrahim
+repository-code: "https://github.com/HimaFathy/nile-drift-agent"
+license: MIT
