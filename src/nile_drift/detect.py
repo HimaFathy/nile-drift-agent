@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from .contract import Column, Contract
@@ -30,6 +31,9 @@ def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
         signals.append(Signal("bom", None, "file starts with a UTF-8 byte-order mark"))
     if profile.delimiter != ",":
         signals.append(Signal("delimiter", None, f"fields are separated by {profile.delimiter!r}"))
+    if profile.duplicate_rows:
+        signals.append(Signal("duplicate_rows", None,
+                              f"{profile.duplicate_rows} rows repeat an earlier row exactly"))
     if profile.encoding_used != "utf-8":
         signals.append(Signal("encoding", None, f"decoded as {profile.encoding_used}"))
 
@@ -52,8 +56,9 @@ def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
         # A non-empty null code ("NA", "-", "null") is drift on its own: the
         # contract says empty, and the string also breaks downstream casts.
         if column.pattern and prof.samples:
-            bad = [s for s in prof.samples if not re.match(column.pattern, s.strip())]
-            if bad and not all(re.match(column.pattern, s.strip().lower()) for s in bad):
+            samples = [unicodedata.normalize("NFC", s.strip()) for s in prof.samples]
+            bad = [s for s in samples if not re.match(column.pattern, s)]
+            if bad and not all(re.match(column.pattern, s.lower()) for s in bad):
                 signals.append(Signal("pattern_break", name,
                                       f"{len(bad)}/{len(prof.samples)} samples break the contract pattern"))
             elif bad:

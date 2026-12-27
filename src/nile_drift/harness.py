@@ -228,6 +228,92 @@ def drift_dup_and_nulls(rows):
     return "\n".join([lines[0], lines[0]] + lines[1:]) + "\n", truth
 
 
+def drift_bom(rows):
+    return "\ufeff" + to_csv(rows), rows
+
+
+def drift_semicolon(rows):
+    return to_csv(rows).replace(",", ";"), rows
+
+
+def drift_tab(rows):
+    return to_csv(rows).replace(",", "\t"), rows
+
+
+def drift_crlf(rows):
+    return to_csv(rows).replace("\n", "\r\n"), rows
+
+
+def drift_padded_values(rows):
+    out = [dict(r) for r in rows]
+    for r in out:
+        r["customer"] = f"  {r['customer']} "
+        r["status"] = f"{r['status']}  "
+    return to_csv(out), rows
+
+
+def drift_unicode_nfd(rows):
+    import unicodedata
+    out = [dict(r) for r in rows]
+    out[0]["customer"] = unicodedata.normalize("NFD", "Amélie Durand")
+    # The truth is the NFC form: the repair should compose the accent back.
+    truth = [dict(r) for r in rows]
+    truth[0]["customer"] = "Amélie Durand"
+    return to_csv(out), truth
+
+
+def drift_status_upper(rows):
+    out = [dict(r) for r in rows]
+    for r in out:
+        r["status"] = r["status"].upper()
+    return to_csv(out), rows
+
+
+def drift_status_typo(rows):
+    out = [dict(r) for r in rows]
+    out[0]["status"] = "pendng"
+    return to_csv(out), rows
+
+
+def drift_negative_amount(rows):
+    out = [dict(r) for r in rows]
+    out[0]["amount_cents"] = "-" + out[0]["amount_cents"]
+    return to_csv(out), rows
+
+
+def drift_currency_prefix(rows):
+    out = [dict(r) for r in rows]
+    for r in out:
+        r["amount_cents"] = f"EGP {r['amount_cents']}"
+    return to_csv(out), rows
+
+
+def drift_iso_datetime(rows):
+    out = [dict(r) for r in rows]
+    for r in out:
+        r["created_at"] = f"{r['created_at']}T09:15:00"
+    return to_csv(out), rows
+
+
+def drift_serial_date(rows):
+    from datetime import date as _date
+    out = [dict(r) for r in rows]
+    for r in out:
+        d = _date.fromisoformat(r["created_at"])
+        r["created_at"] = str((d - _date(1899, 12, 30)).days)
+    return to_csv(out), rows
+
+
+def drift_duplicate_rows(rows):
+    lines = to_csv(rows).splitlines()
+    return "\n".join(lines[:5] + [lines[2]] + lines[5:]) + "\n", rows
+
+
+def drift_parenthetical_header(rows):
+    header = [h.replace("amount_cents", "Amount (Cents)") for h in HEADER]
+    return to_csv([dict(zip(header, [r[h] for h in HEADER])) for r in rows], header), rows
+
+
 DRIFTS = [
     ("rename_column", "rename", drift_rename, "repair"),
     ("header_case", "rename", drift_case_header, "repair"),
@@ -251,6 +337,20 @@ DRIFTS = [
     ("duplicate_and_nulls", "combo", drift_dup_and_nulls, "repair"),
     ("ragged_row", "structure", drift_ragged_row, "escalate"),
     ("header_only", "structure", drift_header_only, "escalate"),
+    ("bom_utf8", "bom", drift_bom, "repair"),
+    ("semicolon_delimiter", "delimiter", drift_semicolon, "repair"),
+    ("tab_delimiter", "delimiter", drift_tab, "repair"),
+    ("crlf_endings", "encoding", drift_crlf, "repair"),
+    ("padded_values", "noise", drift_padded_values, "repair"),
+    ("unicode_nfd", "noise", drift_unicode_nfd, "repair"),
+    ("status_upper", "enum", drift_status_upper, "repair"),
+    ("status_typo", "enum", drift_status_typo, "escalate"),
+    ("negative_amount", "range", drift_negative_amount, "escalate"),
+    ("currency_prefix", "type", drift_currency_prefix, "repair"),
+    ("iso_datetime", "date", drift_iso_datetime, "repair"),
+    ("excel_serial_date", "date_ambiguous", drift_serial_date, "escalate"),
+    ("duplicate_rows", "structure", drift_duplicate_rows, "escalate"),
+    ("header_parenthetical", "rename", drift_parenthetical_header, "repair"),
 ]
 
 

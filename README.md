@@ -13,19 +13,21 @@ holds.
 
 ## Results
 
-20 scenarios, 60 rows each, three systems, all run by `make verify`:
+34 scenarios, 60 rows each, three systems, all run by `make verify`:
 
 | system | correct | wrong (success, bad table) | escalated | failed |
 | --- | --- | --- | --- | --- |
-| fail-fast (stop on any mismatch) | 2 | 3 | 0 | 15 |
-| naive-positional (map by index) | 7 | 13 | 0 | 0 |
-| **repair-agent** | **15** | **0** | **5** | **0** |
+| fail-fast (stop on any mismatch) | 4 | 4 | 0 | 26 |
+| naive-positional (map by index) | 11 | 23 | 0 | 0 |
+| **repair-agent** | **25** | **0** | **9** | **0** |
 
 The column that matters is "wrong": a table reported as repaired that does not
 match the truth. The agent's number is zero, and `make verify` exits non-zero if
-it ever stops being zero. The five escalations are the five scenarios the agent
-is expected to refuse (see the failures list below); every recoverable scenario
-is repaired.
+it ever stops being zero. Read the other two columns together: 25 of the
+25 recoverable scenarios are repaired exactly, and all
+9 unrecoverable ones are escalated rather than guessed. The raw
+"correct" percentage is 73.5% only because a correct refusal is scored as an
+escalation, not as a repair.
 
 Per scenario, from `evidence/harness.json`:
 
@@ -50,6 +52,20 @@ Per scenario, from `evidence/harness.json`:
 | `duplicate_and_nulls` | combo | repair | correct |
 | `ragged_row` | structure | escalate | escalated |
 | `header_only` | structure | escalate | escalated |
+| `bom_utf8` | bom | repair | correct |
+| `semicolon_delimiter` | delimiter | repair | correct |
+| `tab_delimiter` | delimiter | repair | correct |
+| `crlf_endings` | encoding | repair | correct |
+| `padded_values` | noise | repair | correct |
+| `unicode_nfd` | noise | repair | correct |
+| `status_upper` | enum | repair | correct |
+| `status_typo` | enum | escalate | escalated |
+| `negative_amount` | range | escalate | escalated |
+| `currency_prefix` | type | repair | correct |
+| `iso_datetime` | date | repair | correct |
+| `excel_serial_date` | date_ambiguous | escalate | escalated |
+| `duplicate_rows` | structure | escalate | escalated |
+| `header_parenthetical` | rename | repair | correct |
 | `clean_file` | none | repair | correct |
 
 ## How it works
@@ -62,18 +78,21 @@ file ──▶ profile ──▶ detect ──▶ diagnose ──▶ act ──�
 
 - `contract.py` - the table contract: column names, dtypes, ranges, null caps,
   patterns, and the median a healthy file shows (`typical_median`).
-- `profile.py` - one pass over the file: header cleaning, dtype inference, null
-  rate, separately counted null *codes* (`NA`, `-`, `null`), value range,
-  median, date format.
+- `profile.py` - one pass over the file: BOM and delimiter detection, header
+  cleaning (case, whitespace, punctuation, parentheticals), dtype inference,
+  null rate, separately counted null *codes* (`NA`, `-`, `null`), value range,
+  median, date format, duplicate-row count.
 - `detect.py` - signals only. No repair decisions: missing/extra columns, dtype
   mismatch, null codes, day-first dates, out-of-range values, a distribution
-  shift against the contract's typical median, duplicate header row, non-UTF-8
-  decoding.
+  shift against the contract's typical median, duplicate header row, duplicate
+  data rows, non-UTF-8 decoding, a UTF-8 BOM, a non-comma delimiter, a pattern
+  break, an ambiguous numeric date, and a time component on a date.
 - `diagnose.py` - turns signals into named actions with a confidence and the
   evidence that produced them: `rename`, `cast`, `unit_scale`, `null_normalise`,
   `date_reformat`, `drop_extra`, `drop_duplicate_header`, `redecode`,
-  `escalate`. A unit scale is applied only when the factor is one of
-  `0.001, 0.01, 100, 1000` and the observed median matches it within 10%.
+  `escalate`, `strip_bom`, `sniff_delimiter`, `lower_text`. A unit scale is
+  applied only when the factor is one of `0.001, 0.01, 100, 1000` and the
+  observed median matches it within 10%.
 - `agent.py` - applies the actions, then verifies the result against the same
   contract: row count, all columns present, types, ranges, null rates. Rows that
   do not fit the header are counted, never dropped. If verification fails, or a
@@ -112,7 +131,15 @@ This is part of the deliverable. What the agent does not catch, and why:
    in the file cannot be reconstructed from the file. It escalates rather than
    filling with a default, because a filled status column is indistinguishable
    from a real one downstream.
-3. **Row loss** (`ragged_row`). A line with fewer fields than the header is a
+3. **Rows and values that need a business decision** (`ragged_row`,
+   `duplicate_rows`, `status_typo`, `negative_amount`, `excel_serial_date`).
+   A row with fewer fields than the header is a truncated record; two identical
+   rows are either a double-submit or two real orders; `pendng` is either a typo
+   for `pending` or a new status the warehouse does not know; a negative amount
+   is either a refund or a sign error; a five-digit number in a date column is
+   either an Excel serial date or an id. Every one of those is escalated, because
+   each has a defensible repair and a defensible opposite. Silent data loss is
+   worse than a stopped pipeline, and an invented enum value is worse than both. A line with fewer fields than the header is a
    truncated record. Dropping it would silently shrink the table; the agent
    counts it and escalates. `header_only` (no data rows) escalates for the same
    reason: an empty table that "loads" is worse than a stopped pipeline.
@@ -123,9 +150,12 @@ This is part of the deliverable. What the agent does not catch, and why:
    the largest real gap in the design and it is not covered by any scenario here;
    catching it needs cross-column invariants (e.g. `tax <= amount`), which the
    contract does not yet express.
-5. **Date formats other than ISO and DD/MM/YYYY.** Only those two are recognised;
-   `MM/DD/YYYY` is ambiguous with `DD/MM/YYYY` and is treated as day-first, which
-   is right for this project's data and wrong for a US source.
+5. **Date formats other than ISO, ISO datetime and DD/MM/YYYY.** Only those are
+   recognised; `MM/DD/YYYY` is ambiguous with `DD/MM/YYYY` and is treated as
+   day-first, which is right for this project's data and wrong for a US source.
+   Dotted dates (`25.03.2026`) and European decimal separators (`1.234,56`) are
+   not handled: the first passes through unformatted, the second parses wrongly,
+   and neither is in the harness.
 6. **Encodings other than UTF-8 and Latin-1.** Anything else is decoded with
    replacement characters and passes as text.
 7. **Whole-file, in-memory, all-or-nothing.** No streaming, no partial repair, no
@@ -134,7 +164,7 @@ This is part of the deliverable. What the agent does not catch, and why:
 8. **One contract, no schema evolution.** The contract is fixed in code. A new
    column is dropped as `extra_column`, which is right for noise and wrong for a
    genuine upstream addition; that decision needs a human.
-9. **The scenarios are synthetic and single-cause.** 20 hand-built drifts with a
+9. **The scenarios are synthetic and single-cause.** 34 hand-built drifts with a
    fixed seed are not a production corpus. The two combination scenarios are the
    only ones where more than one drift is present at once; real drift arrives in
    combinations the harness does not enumerate.

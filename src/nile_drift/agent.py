@@ -153,7 +153,7 @@ class RepairAgent:
 
 def _numeric(value: str) -> float:
     """Parse a number that may carry a currency prefix, commas or spaces."""
-    cleaned = re.sub(r"[^0-9eE+\-.]", "", value.replace(",", ""))
+    cleaned = re.sub(r"[^\d.\-]", "", value.replace(",", ""))
     return float(cleaned)
 
 

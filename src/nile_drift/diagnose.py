@@ -102,6 +102,10 @@ def diagnose(contract: Contract, profile: FileProfile, signals: list[Signal]) ->
                 out.append(Diagnosis("escalate", signal.column, None, confidence=0.9,
                                      evidence=[signal.detail],
                                      reason="median off the contract's typical value and no known unit factor applies"))
+        elif signal.kind == "duplicate_rows":
+            out.append(Diagnosis("escalate", None, None, confidence=0.95,
+                                 evidence=[signal.detail],
+                                 reason="duplicate rows: keeping or dropping one copy is a business decision"))
         elif signal.kind == "bom":
             out.append(Diagnosis("strip_bom", None, None, confidence=0.99,
                                  evidence=[signal.detail], reason="byte-order mark leaks into the first header"))

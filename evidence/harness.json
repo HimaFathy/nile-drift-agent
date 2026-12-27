@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-27T18:49:31+00:00",
+  "generated_at": "2026-12-27T18:51:35+00:00",
   "python": "3.10.12",
-  "git_commit": "d27164e",
-  "scenarios": 20,
+  "git_commit": "569f923",
+  "scenarios": 34,
   "rows_per_scenario": 60,
-  "expected_escalations": 5,
+  "expected_escalations": 9,
   "headline": {
     "success_while_wrong": 0,
     "note": "repairs reported as successful whose table did not match the truth"
@@ -12,13 +12,13 @@
   "systems": [
     {
       "system": "fail-fast",
-      "scenarios": 20,
-      "correct": 2,
-      "wrong": 3,
+      "scenarios": 34,
+      "correct": 4,
+      "wrong": 4,
       "escalated": 0,
-      "failed": 15,
-      "correct_pct": 10.0,
-      "wrong_repair_pct": 15.0,
+      "failed": 26,
+      "correct_pct": 11.8,
+      "wrong_repair_pct": 11.8,
       "escalated_pct": 0.0,
       "per_scenario": [
         {
@@ -151,6 +151,104 @@
           "scenario": "header_only",
           "drift_class": "structure",
           "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "bom_utf8",
+          "drift_class": "bom",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "semicolon_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "tab_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "crlf_endings",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "padded_values",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unicode_nfd",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "status_upper",
+          "drift_class": "enum",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "status_typo",
+          "drift_class": "enum",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "negative_amount",
+          "drift_class": "range",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "currency_prefix",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "iso_datetime",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "excel_serial_date",
+          "drift_class": "date_ambiguous",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_rows",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "header_parenthetical",
+          "drift_class": "rename",
+          "expected": "repair",
           "verdict": "failed",
           "reason": ""
         },
@@ -165,13 +263,13 @@
     },
     {
       "system": "naive-positional",
-      "scenarios": 20,
-      "correct": 7,
-      "wrong": 13,
+      "scenarios": 34,
+      "correct": 11,
+      "wrong": 23,
       "escalated": 0,
       "failed": 0,
-      "correct_pct": 35.0,
-      "wrong_repair_pct": 65.0,
+      "correct_pct": 32.4,
+      "wrong_repair_pct": 67.6,
       "escalated_pct": 0.0,
       "per_scenario": [
         {
@@ -308,6 +406,104 @@
           "reason": ""
         },
         {
+          "scenario": "bom_utf8",
+          "drift_class": "bom",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "semicolon_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "tab_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "crlf_endings",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "padded_values",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unicode_nfd",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "status_upper",
+          "drift_class": "enum",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "status_typo",
+          "drift_class": "enum",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "negative_amount",
+          "drift_class": "range",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "currency_prefix",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "iso_datetime",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "excel_serial_date",
+          "drift_class": "date_ambiguous",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_rows",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "header_parenthetical",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
           "scenario": "clean_file",
           "drift_class": "none",
           "expected": "repair",
@@ -318,14 +514,14 @@
     },
     {
       "system": "repair-agent",
-      "scenarios": 20,
-      "correct": 15,
+      "scenarios": 34,
+      "correct": 25,
       "wrong": 0,
-      "escalated": 5,
+      "escalated": 9,
       "failed": 0,
-      "correct_pct": 75.0,
+      "correct_pct": 73.5,
       "wrong_repair_pct": 0.0,
-      "escalated_pct": 25.0,
+      "escalated_pct": 26.5,
       "per_scenario": [
         {
           "scenario": "rename_column",
@@ -459,6 +655,104 @@
           "expected": "escalate",
           "verdict": "escalated",
           "reason": "file has no data rows"
+        },
+        {
+          "scenario": "bom_utf8",
+          "drift_class": "bom",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "semicolon_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "tab_delimiter",
+          "drift_class": "delimiter",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "crlf_endings",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "padded_values",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unicode_nfd",
+          "drift_class": "noise",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "status_upper",
+          "drift_class": "enum",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "status_typo",
+          "drift_class": "enum",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "values break the contract and no rule explains them"
+        },
+        {
+          "scenario": "negative_amount",
+          "drift_class": "range",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "values outside the contract range with no known unit factor"
+        },
+        {
+          "scenario": "currency_prefix",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "iso_datetime",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "excel_serial_date",
+          "drift_class": "date_ambiguous",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "values break the contract and no rule explains them"
+        },
+        {
+          "scenario": "duplicate_rows",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "duplicate rows: keeping or dropping one copy is a business decision"
+        },
+        {
+          "scenario": "header_parenthetical",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
         },
         {
           "scenario": "clean_file",

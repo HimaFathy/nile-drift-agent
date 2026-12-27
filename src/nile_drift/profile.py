@@ -31,6 +31,7 @@ class FileProfile:
     encoding_used: str = "utf-8"
     bom: bool = False
     delimiter: str = ","
+    duplicate_rows: int = 0
     notes: list[str] = field(default_factory=list)
 
     def by_name(self) -> dict[str, ColumnProfile]:
@@ -142,4 +143,5 @@ def profile_csv(path: str | Path) -> FileProfile:
         ))
     return FileProfile(columns=columns, rows=len(body), header_duplicated=duplicated,
                        encoding_used=encoding, bom=bom, delimiter=delimiter,
+                       duplicate_rows=len(body) - len({tuple(r) for r in body}),
                        notes=[f"{len(header)} columns"])
