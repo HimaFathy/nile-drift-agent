@@ -32,7 +32,8 @@ class Diagnosis:
     reason: str = ""
 
 
-def diagnose(contract: Contract, profile: FileProfile, signals: list[Signal]) -> list[Diagnosis]:
+def diagnose(contract: Contract, profile: FileProfile, signals: list[Signal],
+             rows: list[dict] | None = None) -> list[Diagnosis]:
     out: list[Diagnosis] = []
     present = profile.by_name()
     missing = [s.column for s in signals if s.kind == "missing_column"]
@@ -138,6 +139,64 @@ def diagnose(contract: Contract, profile: FileProfile, signals: list[Signal]) ->
     shifted = {s.column for s in signals if s.kind == "distribution_shift"}
     out = [d for d in out if not (d.action == "cast" and d.column in shifted)]
     return out
+
+
+def diagnose_invariants(contract: Contract, rows: list[dict]) -> list[Diagnosis]:
+    """Second pass: only after the column-level repairs, ask what the pairs mean.
+
+    Invariants are checked on repaired rows because a unit fix changes the
+    values an invariant compares; checking before it would blame the invariant
+    for a scaling problem.
+    """
+    from .detect import invariant_signals
+
+    out: list[Diagnosis] = []
+    for signal in invariant_signals(contract, rows):
+        other = signal.other
+        if other and _swap_fixes(contract, rows, signal.column, other):
+            out.append(Diagnosis("swap", signal.column, other, confidence=0.9,
+                                 evidence=[signal.detail,
+                                           "swapping the two columns satisfies every invariant"],
+                                 reason=f"{signal.column!r} and {other!r} hold each other's values"))
+        else:
+            out.append(Diagnosis("escalate", signal.column, other, confidence=0.95,
+                                 evidence=[signal.detail],
+                                 reason="an invariant is broken and no column swap explains it"))
+    return out
+
+
+def _swap_fixes(contract: Contract, rows: list[dict], a: str, b: str) -> bool:
+    """Would swapping the two columns satisfy every invariant on every row?"""
+    from .detect import _as_number
+
+    if not contract.invariants:
+        return False
+    columns = contract.by_name()
+    if a not in columns or b not in columns or columns[a].dtype != columns[b].dtype:
+        return False
+    for invariant in contract.invariants:
+        for row in rows:
+            values = dict(row)
+            values[a], values[b] = row.get(b), row.get(a)
+            left = _as_number(values.get(invariant.left))
+            right = _as_number(values.get(invariant.right))
+            if left is None or right is None:
+                continue
+            if not invariant.holds(left, right):
+                return False
+    # A swap that fixes the invariants but puts values outside a column's range
+    # is not a repair, it is a different way of being wrong.
+    for name in (a, b):
+        column = columns[name]
+        for row in rows:
+            value = _as_number(row.get(b if name == a else a))
+            if value is None:
+                continue
+            if column.minimum is not None and value < column.minimum:
+                return False
+            if column.maximum is not None and value > column.maximum:
+                return False
+    return True
 
 
 def _scale_factor(column: Column, prof) -> float | None:

@@ -21,7 +21,8 @@ from .contract import ORDERS, Contract
 from .detect import detect
 from .profile import profile_csv
 
-HEADER = ["order_id", "customer", "amount_cents", "distance_km", "created_at", "status", "coupon"]
+HEADER = ["order_id", "customer", "amount_cents", "distance_km", "created_at", "status",
+          "coupon", "discount_cents"]
 CUSTOMERS = ["Mona Salem", "Omar Fathy", "Nada Adel", "Youssef Kamal", "Salma Nabil", "Karim Fouad"]
 STATUSES = ["new", "paid", "shipped", "cancelled"]
 
@@ -47,6 +48,7 @@ def base_rows(n: int = 60, seed: int = 7) -> list[dict]:
             "created_at": (date(2026, 1, 1) + timedelta(days=rng.randrange(0, 90))).isoformat(),
             "status": rng.choice(STATUSES),
             "coupon": "SAVE10" if rng.random() < 0.4 else "",
+            "discount_cents": "0" if rng.random() < 0.5 else str(rng.randrange(100, 4000)),
         })
     return rows
 
@@ -83,6 +85,7 @@ def canonical(rows: list[dict]) -> list[tuple]:
             str(row["created_at"]).strip(),
             str(row["status"]).strip(),
             str(row.get("coupon", "")).strip(),
+            int(round(float(str(row.get("discount_cents", 0)).replace(",", "") or 0))),
         ))
     return out
 
@@ -98,21 +101,24 @@ def drift_rename(rows):
     for r in out:
         r["total_amount"] = r.pop("amount_cents")
     return to_csv(out, ["order_id", "customer", "total_amount", "distance_km", "created_at",
-                        "status", "coupon"]), rows
+                        "status", "coupon", "discount_cents"]), rows
 
 
 def drift_case_header(rows):
-    header = ["Order_ID", "Customer", "Amount_Cents", "Distance_Km", "Created_At", "Status", "Coupon"]
+    header = ["Order_ID", "Customer", "Amount_Cents", "Distance_Km", "Created_At", "Status",
+              "Coupon", "Discount_Cents"]
     return to_csv([dict(zip(header, [r[h] for h in HEADER])) for r in rows], header), rows
 
 
 def drift_whitespace_header(rows):
-    header = [" order_id", "customer ", " amount_cents", "distance_km ", "created_at", "status", "coupon "]
+    header = [" order_id", "customer ", " amount_cents", "distance_km ", "created_at", "status",
+              "coupon ", "discount_cents"]
     return to_csv([dict(zip(header, [r[h] for h in HEADER])) for r in rows], header), rows
 
 
 def drift_reorder(rows):
-    header = ["customer", "order_id", "distance_km", "amount_cents", "status", "created_at", "coupon"]
+    header = ["customer", "order_id", "distance_km", "amount_cents", "status", "created_at",
+              "coupon", "discount_cents"]
     return to_csv([dict(zip(header, [r[h] for h in header])) for r in rows], header), rows
 
 
@@ -226,6 +232,26 @@ def drift_dup_and_nulls(rows):
     text, truth = drift_null_codes(rows)
     lines = text.splitlines()
     return "\n".join([lines[0], lines[0]] + lines[1:]) + "\n", truth
+
+
+def drift_swap_same_dtype(rows):
+    """amount_cents and discount_cents exchange values; names and types unchanged.
+
+    Nothing about either column on its own looks wrong: both are ints, both are
+    in range. Only the invariant "a discount cannot exceed the total" sees it.
+    """
+    out = [dict(r) for r in rows]
+    for r in out:
+        r["amount_cents"], r["discount_cents"] = r["discount_cents"], r["amount_cents"]
+    return to_csv(out), rows
+
+
+def drift_invariant_break(rows):
+    """A few rows where the discount exceeds the total, with no swap to explain it."""
+    out = [dict(r) for r in rows]
+    for r in out[:3]:
+        r["discount_cents"] = str(int(r["amount_cents"]) + 500)
+    return to_csv(out), rows
 
 
 def drift_bom(rows):
@@ -351,6 +377,8 @@ DRIFTS = [
     ("excel_serial_date", "date_ambiguous", drift_serial_date, "escalate"),
     ("duplicate_rows", "structure", drift_duplicate_rows, "escalate"),
     ("header_parenthetical", "rename", drift_parenthetical_header, "repair"),
+    ("swap_same_dtype", "invariant", drift_swap_same_dtype, "repair"),
+    ("invariant_break", "invariant", drift_invariant_break, "escalate"),
 ]
 
 

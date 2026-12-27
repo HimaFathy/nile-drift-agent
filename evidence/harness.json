@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-27T18:51:35+00:00",
+  "generated_at": "2026-12-27T19:19:31+00:00",
   "python": "3.10.12",
-  "git_commit": "569f923",
-  "scenarios": 34,
+  "git_commit": "30512c3",
+  "scenarios": 36,
   "rows_per_scenario": 60,
-  "expected_escalations": 9,
+  "expected_escalations": 10,
   "headline": {
     "success_while_wrong": 0,
     "note": "repairs reported as successful whose table did not match the truth"
@@ -12,13 +12,13 @@
   "systems": [
     {
       "system": "fail-fast",
-      "scenarios": 34,
+      "scenarios": 36,
       "correct": 4,
-      "wrong": 4,
+      "wrong": 6,
       "escalated": 0,
       "failed": 26,
-      "correct_pct": 11.8,
-      "wrong_repair_pct": 11.8,
+      "correct_pct": 11.1,
+      "wrong_repair_pct": 16.7,
       "escalated_pct": 0.0,
       "per_scenario": [
         {
@@ -250,6 +250,20 @@
           "drift_class": "rename",
           "expected": "repair",
           "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "swap_same_dtype",
+          "drift_class": "invariant",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "invariant_break",
+          "drift_class": "invariant",
+          "expected": "escalate",
+          "verdict": "wrong",
           "reason": ""
         },
         {
@@ -263,13 +277,13 @@
     },
     {
       "system": "naive-positional",
-      "scenarios": 34,
+      "scenarios": 36,
       "correct": 11,
-      "wrong": 23,
+      "wrong": 25,
       "escalated": 0,
       "failed": 0,
-      "correct_pct": 32.4,
-      "wrong_repair_pct": 67.6,
+      "correct_pct": 30.6,
+      "wrong_repair_pct": 69.4,
       "escalated_pct": 0.0,
       "per_scenario": [
         {
@@ -504,6 +518,20 @@
           "reason": ""
         },
         {
+          "scenario": "swap_same_dtype",
+          "drift_class": "invariant",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "invariant_break",
+          "drift_class": "invariant",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
           "scenario": "clean_file",
           "drift_class": "none",
           "expected": "repair",
@@ -514,14 +542,14 @@
     },
     {
       "system": "repair-agent",
-      "scenarios": 34,
-      "correct": 25,
+      "scenarios": 36,
+      "correct": 26,
       "wrong": 0,
-      "escalated": 9,
+      "escalated": 10,
       "failed": 0,
-      "correct_pct": 73.5,
+      "correct_pct": 72.2,
       "wrong_repair_pct": 0.0,
-      "escalated_pct": 26.5,
+      "escalated_pct": 27.8,
       "per_scenario": [
         {
           "scenario": "rename_column",
@@ -753,6 +781,20 @@
           "expected": "repair",
           "verdict": "correct",
           "reason": ""
+        },
+        {
+          "scenario": "swap_same_dtype",
+          "drift_class": "invariant",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "invariant_break",
+          "drift_class": "invariant",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "an invariant is broken and no column swap explains it"
         },
         {
           "scenario": "clean_file",

@@ -23,10 +23,34 @@ class Column:
 
 
 @dataclass(frozen=True)
+class Invariant:
+    """A relation between two columns that must hold on every row.
+
+    A column contract can only say what a column looks like. An invariant says
+    what two columns mean relative to each other, which is the only way to catch
+    a swap between two columns of the same type and the same range.
+    """
+    name: str
+    left: str
+    op: str          # "<=", "<", ">=", ">"
+    right: str
+    message: str
+
+    def holds(self, left_value: float, right_value: float) -> bool:
+        return {
+            "<=": left_value <= right_value,
+            "<": left_value < right_value,
+            ">=": left_value >= right_value,
+            ">": left_value > right_value,
+        }[self.op]
+
+
+@dataclass(frozen=True)
 class Contract:
     name: str
     columns: tuple[Column, ...]
     rows_min: int = 1
+    invariants: tuple[Invariant, ...] = ()
 
     def by_name(self) -> dict[str, Column]:
         return {c.name: c for c in self.columns}
@@ -40,10 +64,18 @@ ORDERS = Contract(
     columns=(
         Column("order_id", "int", minimum=1),
         Column("customer", "text", pattern=r"^[A-Z][\w'-]+ [A-Z][\w'-]+$"),
-        Column("amount_cents", "int", unit="cents", minimum=0, maximum=5_000_000, typical_median=133965),
-        Column("distance_km", "float", unit="km", minimum=0, maximum=200, typical_median=19.805),
+        Column("amount_cents", "int", unit="cents", minimum=0, maximum=5_000_000, typical_median=110553),
+        Column("distance_km", "float", unit="km", minimum=0, maximum=200, typical_median=21.875),
         Column("created_at", "date"),
         Column("status", "text", pattern=r"^(new|paid|shipped|cancelled)$"),
         Column("coupon", "text", null_rate_max=0.7),
+        # No typical median for the discount: half the orders have none, so its
+        # median is zero and a median check would only add noise.
+        Column("discount_cents", "int", unit="cents", minimum=0, maximum=5_000_000),
+    ),
+    invariants=(
+        # A discount larger than the order total is not a discount.
+        Invariant("discount_within_amount", "discount_cents", "<=", "amount_cents",
+                  "discount_cents exceeds amount_cents"),
     ),
 )

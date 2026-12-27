@@ -15,8 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .contract import Contract
-from .detect import detect
-from .diagnose import Diagnosis, diagnose
+from .detect import detect, invariant_signals
+from .diagnose import Diagnosis, diagnose, diagnose_invariants
 from .profile import NULL_TOKENS, _clean_header, profile_csv
 
 
@@ -43,7 +43,7 @@ class RepairAgent:
             if dropped:
                 return Result("escalated", [],
                               reason=f"{dropped} row(s) did not fit the header; dropping them would lose data")
-            return self._verify(rows, [], clean=True)
+            return self._finish(rows, [], clean=True)
 
         diagnoses = diagnose(self.contract, profile, signals)
         blocked = [d for d in diagnoses if d.action == "escalate" or d.confidence < self.confidence_floor]
@@ -59,7 +59,23 @@ class RepairAgent:
                           reason=f"{dropped} row(s) did not fit the header; dropping them would lose data")
         if not rows:
             return Result("escalated", diagnoses, reason="file has no data rows")
-        return self._verify(rows, diagnoses)
+
+        return self._finish(rows, diagnoses)
+
+    def _finish(self, rows: list[dict], diagnoses, clean: bool = False) -> Result:
+        """Cross-column invariants, then verification. Shared by both paths."""
+        if self.contract.invariants and invariant_signals(self.contract, rows):
+            pair_diagnoses = diagnose_invariants(self.contract, rows)
+            diagnoses = diagnoses + pair_diagnoses
+            if any(d.action == "escalate" for d in pair_diagnoses):
+                return Result("escalated", diagnoses,
+                              reason="; ".join(d.reason for d in pair_diagnoses if d.action == "escalate"))
+            for diagnosis in pair_diagnoses:
+                if diagnosis.action == "swap":
+                    for row in rows:
+                        row[diagnosis.column], row[diagnosis.source] = (
+                            row.get(diagnosis.source, ""), row.get(diagnosis.column, ""))
+        return self._verify(rows, diagnoses, clean=clean)
 
     # ------------------------------------------------------------------ repair
     def _read(self, path) -> list[dict]:
@@ -82,6 +98,7 @@ class RepairAgent:
         rename = {d.source: d.column for d in diagnoses if d.action == "rename"}
         drop = {d.source for d in diagnoses if d.action == "drop_extra"}
         scale = {d.column: d.parameter for d in diagnoses if d.action == "unit_scale"}
+        swaps = [(d.column, d.source) for d in diagnoses if d.action == "swap"]
         casts = {d.column for d in diagnoses if d.action == "cast"}
         dates = {d.column for d in diagnoses if d.action == "date_reformat"}
         normalise = {d.column for d in diagnoses if d.action == "null_normalise"}
@@ -110,6 +127,9 @@ class RepairAgent:
             for column, factor in scale.items():
                 if column in row and row[column].strip():
                     row[column] = _number(_numeric(row[column]) * factor)
+            for left, right in swaps:
+                if left in row and right in row:
+                    row[left], row[right] = row[right], row[left]
             for column in casts:
                 if column in row and row[column].strip():
                     row[column] = _cast(row[column], self.contract.by_name()[column].dtype)
@@ -143,8 +163,20 @@ class RepairAgent:
         checks["types"] = not bad_types
         checks["ranges"] = not bad_ranges
         checks["null_rates"] = not bad_nulls
+        bad_invariants = []
+        for invariant in self.contract.invariants:
+            for row in rows:
+                left = _numeric_or_none(row.get(invariant.left))
+                right = _numeric_or_none(row.get(invariant.right))
+                if left is None or right is None:
+                    continue
+                if not invariant.holds(left, right):
+                    bad_invariants.append(invariant.name)
+                    break
+        checks["invariants"] = not bad_invariants
         verification = {"checks": checks, "bad_types": bad_types,
-                        "bad_ranges": bad_ranges, "bad_nulls": bad_nulls}
+                        "bad_ranges": bad_ranges, "bad_nulls": bad_nulls,
+                        "bad_invariants": bad_invariants}
         if all(checks.values()):
             return Result("repaired", diagnoses, rows, verification)
         return Result("rolled_back", diagnoses, None, verification,
@@ -155,6 +187,13 @@ def _numeric(value: str) -> float:
     """Parse a number that may carry a currency prefix, commas or spaces."""
     cleaned = re.sub(r"[^\d.\-]", "", value.replace(",", ""))
     return float(cleaned)
+
+
+def _numeric_or_none(value) -> float | None:
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def _number(value: float) -> str:

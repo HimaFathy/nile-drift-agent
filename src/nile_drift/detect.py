@@ -14,9 +14,10 @@ from .profile import ColumnProfile, FileProfile
 class Signal:
     kind: str                 # missing_column | extra_column | dtype_mismatch |
                               # range_shift | null_spike | duplicate_header |
-                              # encoding | pattern_break
+                              # encoding | pattern_break | invariant_broken
     column: str | None
     detail: str
+    other: str | None = None
 
 
 def name_similarity(a: str, b: str) -> float:
@@ -87,6 +88,38 @@ def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
         if name not in contract_by_name:
             signals.append(Signal("extra_column", name, "column not in contract"))
     return signals
+
+
+def invariant_signals(contract: Contract, rows: list[dict]) -> list[Signal]:
+    """Check cross-column invariants on parsed rows.
+
+    Returns one signal per broken invariant, naming the two columns involved.
+    """
+    signals: list[Signal] = []
+    for invariant in contract.invariants:
+        broken = 0
+        example = None
+        for row in rows:
+            left = _as_number(row.get(invariant.left))
+            right = _as_number(row.get(invariant.right))
+            if left is None or right is None:
+                continue
+            if not invariant.holds(left, right):
+                broken += 1
+                if example is None:
+                    example = f"{invariant.left}={left:g} {invariant.op} {invariant.right}={right:g}"
+        if broken:
+            signals.append(Signal("invariant_broken", invariant.left,
+                                  f"{invariant.name}: {broken} rows break it (e.g. {example})",
+                                  other=invariant.right))
+    return signals
+
+
+def _as_number(value) -> float | None:
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def _dtype_ok(column: Column, prof: ColumnProfile) -> bool:

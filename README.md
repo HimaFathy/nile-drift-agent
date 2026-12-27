@@ -13,20 +13,20 @@ holds.
 
 ## Results
 
-34 scenarios, 60 rows each, three systems, all run by `make verify`:
+36 scenarios, 60 rows each, three systems, all run by `make verify`:
 
 | system | correct | wrong (success, bad table) | escalated | failed |
 | --- | --- | --- | --- | --- |
-| fail-fast (stop on any mismatch) | 4 | 4 | 0 | 26 |
-| naive-positional (map by index) | 11 | 23 | 0 | 0 |
-| **repair-agent** | **25** | **0** | **9** | **0** |
+| fail-fast (stop on any mismatch) | 4 | 6 | 0 | 26 |
+| naive-positional (map by index) | 11 | 25 | 0 | 0 |
+| **repair-agent** | **26** | **0** | **10** | **0** |
 
 The column that matters is "wrong": a table reported as repaired that does not
 match the truth. The agent's number is zero, and `make verify` exits non-zero if
-it ever stops being zero. Read the other two columns together: 25 of the
-25 recoverable scenarios are repaired exactly, and all
-9 unrecoverable ones are escalated rather than guessed. The raw
-"correct" percentage is 73.5% only because a correct refusal is scored as an
+it ever stops being zero. Read the other two columns together: 26 of the
+26 recoverable scenarios are repaired exactly, and all
+10 unrecoverable ones are escalated rather than guessed. The raw
+"correct" percentage is 72.2% only because a correct refusal is scored as an
 escalation, not as a repair.
 
 Per scenario, from `evidence/harness.json`:
@@ -66,6 +66,8 @@ Per scenario, from `evidence/harness.json`:
 | `excel_serial_date` | date_ambiguous | escalate | escalated |
 | `duplicate_rows` | structure | escalate | escalated |
 | `header_parenthetical` | rename | repair | correct |
+| `swap_same_dtype` | invariant | repair | correct |
+| `invariant_break` | invariant | escalate | escalated |
 | `clean_file` | none | repair | correct |
 
 ## How it works
@@ -77,7 +79,10 @@ file ──▶ profile ──▶ detect ──▶ diagnose ──▶ act ──�
 ```
 
 - `contract.py` - the table contract: column names, dtypes, ranges, null caps,
-  patterns, and the median a healthy file shows (`typical_median`).
+  patterns, the median a healthy file shows (`typical_median`), and
+  **invariants** between columns (`discount_cents <= amount_cents`). An invariant
+  is what lets the agent see a swap between two columns that are individually
+  valid.
 - `profile.py` - one pass over the file: BOM and delimiter detection, header
   cleaning (case, whitespace, punctuation, parentheticals), dtype inference,
   null rate, separately counted null *codes* (`NA`, `-`, `null`), value range,
@@ -94,7 +99,12 @@ file ──▶ profile ──▶ detect ──▶ diagnose ──▶ act ──�
   applied only when the factor is one of `0.001, 0.01, 100, 1000` and the
   observed median matches it within 10%.
 - `agent.py` - applies the actions, then verifies the result against the same
-  contract: row count, all columns present, types, ranges, null rates. Rows that
+  contract: row count, all columns present, types, ranges, null rates, and the
+  cross-column invariants. Invariants are checked *after* the column repairs,
+  because a unit fix changes the values an invariant compares; checking before
+  it would blame the invariant for a scaling problem. The only repair the agent
+  will consider for a broken invariant is a swap, and only when swapping
+  satisfies every invariant and keeps both columns inside their ranges. Rows that
   do not fit the header are counted, never dropped. If verification fails, or a
   diagnosis is below the confidence floor (0.6), or any row would be lost, the
   result is `escalated` or `rolled_back` and **no rows are returned**. A caller
@@ -105,7 +115,7 @@ file ──▶ profile ──▶ detect ──▶ diagnose ──▶ act ──�
 ## Reproduce
 
 ```bash
-python3 -m pytest -q      # 27 tests
+python3 -m pytest -q      # 32 tests
 make verify               # rerun all 20 scenarios; fails if success-while-wrong > 0
 jq '.systems[] | {system, correct, wrong, escalated, failed}' evidence/harness.json
 ```
@@ -143,13 +153,14 @@ This is part of the deliverable. What the agent does not catch, and why:
    truncated record. Dropping it would silently shrink the table; the agent
    counts it and escalates. `header_only` (no data rows) escalates for the same
    reason: an empty table that "loads" is worse than a stopped pipeline.
-4. **Semantic swaps with a matching dtype.** If `amount_cents` and
-   `amount_tax_cents` are swapped, both are `int`, both are in range, and the
-   column names are unchanged: nothing in the profile distinguishes them. The
-   agent repairs nothing and reports nothing, because the file passes. This is
-   the largest real gap in the design and it is not covered by any scenario here;
-   catching it needs cross-column invariants (e.g. `tax <= amount`), which the
-   contract does not yet express.
+4. **Semantic swaps the contract does not relate.** A swap between two `int`
+   columns is now caught *when the contract states an invariant between them*:
+   `swap_same_dtype` (amount and discount exchange values) is repaired by
+   swapping them back, and `invariant_break` (a discount above the total with no
+   swap to explain it) is escalated. What remains uncovered is a swap between two
+   columns with no invariant: `amount_cents` and, say, `amount_tax_cents` if the
+   contract never says `tax <= amount`. The fix is a contract change, not an
+   agent change, and the agent cannot invent the relation it was not given.
 5. **Date formats other than ISO, ISO datetime and DD/MM/YYYY.** Only those are
    recognised; `MM/DD/YYYY` is ambiguous with `DD/MM/YYYY` and is treated as
    day-first, which is right for this project's data and wrong for a US source.
@@ -164,7 +175,7 @@ This is part of the deliverable. What the agent does not catch, and why:
 8. **One contract, no schema evolution.** The contract is fixed in code. A new
    column is dropped as `extra_column`, which is right for noise and wrong for a
    genuine upstream addition; that decision needs a human.
-9. **The scenarios are synthetic and single-cause.** 34 hand-built drifts with a
+9. **The scenarios are synthetic and single-cause.** 36 hand-built drifts with a
    fixed seed are not a production corpus. The two combination scenarios are the
    only ones where more than one drift is present at once; real drift arrives in
    combinations the harness does not enumerate.
@@ -186,6 +197,6 @@ src/nile_drift/diagnose.py    signals -> named actions + confidence
 src/nile_drift/agent.py       apply, verify, commit or refuse
 src/nile_drift/harness.py     scenarios, baselines, scoring
 scripts/run_harness.py        writes evidence/harness.json
-tests/                        27 tests, including the zero-wrong-table guard
+tests/                        32 tests, including the zero-wrong-table guard
 evidence/harness.json         the run behind every number above
 ```
