@@ -1,0 +1,185 @@
+"""The repair loop: detect, diagnose, act, verify, then commit or refuse.
+
+The rule that makes this safe: nothing is written unless verification passes,
+and anything the agent is not confident about is escalated instead of guessed.
+A pipeline that stops is an inconvenience; a pipeline that silently repairs the
+wrong column is a data incident.
+"""
+from __future__ import annotations
+
+import csv
+import io
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .contract import Contract
+from .detect import detect
+from .diagnose import Diagnosis, diagnose
+from .profile import NULL_TOKENS, _clean_header, profile_csv
+
+
+@dataclass
+class Result:
+    status: str                      # repaired | escalated | rolled_back
+    actions: list[Diagnosis] = field(default_factory=list)
+    rows: list[dict] | None = None
+    verification: dict = field(default_factory=dict)
+    reason: str = ""
+
+
+class RepairAgent:
+    def __init__(self, contract: Contract, confidence_floor: float = 0.6):
+        self.contract = contract
+        self.confidence_floor = confidence_floor
+
+    # ------------------------------------------------------------------ public
+    def run(self, path: str | Path) -> Result:
+        profile = profile_csv(path)
+        signals = detect(self.contract, profile)
+        if not signals:
+            rows, dropped = self._apply(path, [])
+            if dropped:
+                return Result("escalated", [],
+                              reason=f"{dropped} row(s) did not fit the header; dropping them would lose data")
+            return self._verify(rows, [], clean=True)
+
+        diagnoses = diagnose(self.contract, profile, signals)
+        blocked = [d for d in diagnoses if d.action == "escalate" or d.confidence < self.confidence_floor]
+        if blocked:
+            return Result("escalated", diagnoses,
+                          reason="; ".join(d.reason for d in blocked) or "low confidence")
+        try:
+            rows, dropped = self._apply(path, diagnoses)
+        except Exception as exc:                      # a repair that throws is not a repair
+            return Result("rolled_back", diagnoses, reason=f"repair raised {type(exc).__name__}: {exc}")
+        if dropped:
+            return Result("escalated", diagnoses,
+                          reason=f"{dropped} row(s) did not fit the header; dropping them would lose data")
+        if not rows:
+            return Result("escalated", diagnoses, reason="file has no data rows")
+        return self._verify(rows, diagnoses)
+
+    # ------------------------------------------------------------------ repair
+    def _read(self, path) -> list[dict]:
+        return self._apply(path, [])[0]
+
+    def _apply(self, path, diagnoses: list[Diagnosis]) -> tuple[list[dict], int]:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+        if any(d.action == "redecode" for d in diagnoses):
+            text = Path(path).read_bytes().decode("latin-1")
+        reader = list(csv.reader(io.StringIO(text)))
+        header, body = reader[0], reader[1:]
+        if any(d.action == "drop_duplicate_header" for d in diagnoses) and body:
+            body = body[1:]
+        header = [_clean_header(h) for h in header]
+        rename = {d.source: d.column for d in diagnoses if d.action == "rename"}
+        drop = {d.source for d in diagnoses if d.action == "drop_extra"}
+        scale = {d.column: d.parameter for d in diagnoses if d.action == "unit_scale"}
+        casts = {d.column for d in diagnoses if d.action == "cast"}
+        dates = {d.column for d in diagnoses if d.action == "date_reformat"}
+        normalise = {d.column for d in diagnoses if d.action == "null_normalise"}
+
+        out, dropped = [], 0
+        for raw in body:
+            if not any(cell.strip() for cell in raw):
+                continue
+            if len(raw) != len(header):
+                dropped += 1
+                continue
+            row = {}
+            for name, value in zip(header, raw):
+                key = rename.get(name, name)
+                if name in drop and key not in self.contract.by_name():
+                    continue
+                row[key] = value
+            for column in normalise:
+                if column in row and row[column].strip().lower() in NULL_TOKENS:
+                    row[column] = ""
+            for column, factor in scale.items():
+                if column in row and row[column].strip():
+                    row[column] = _number(float(row[column].replace(",", "")) * factor)
+            for column in casts:
+                if column in row and row[column].strip():
+                    row[column] = _cast(row[column], self.contract.by_name()[column].dtype)
+            for column in dates:
+                if column in row and row[column].strip():
+                    row[column] = _reformat_date(row[column].strip())
+            out.append(row)
+        return out, dropped
+
+    # ------------------------------------------------------------ verification
+    def _verify(self, rows: list[dict], diagnoses, clean: bool = False) -> Result:
+        checks = {}
+        expected = self.contract.by_name()
+        checks["row_count"] = len(rows) >= self.contract.rows_min
+        missing = [name for name in expected if not any(name in row for row in rows[:1])]
+        checks["columns_present"] = not missing
+        bad_types, bad_ranges, bad_nulls = [], [], []
+        for name, column in expected.items():
+            values = [row.get(name, "") for row in rows]
+            typed, ok = _coerce(values, column.dtype)
+            if not ok:
+                bad_types.append(name)
+                continue
+            if column.minimum is not None and min(typed) < column.minimum:
+                bad_ranges.append(name)
+            if column.maximum is not None and max(typed) > column.maximum:
+                bad_ranges.append(name)
+            nulls = sum(1 for v in values if str(v).strip().lower() in NULL_TOKENS)
+            if rows and nulls / len(rows) > column.null_rate_max:
+                bad_nulls.append(name)
+        checks["types"] = not bad_types
+        checks["ranges"] = not bad_ranges
+        checks["null_rates"] = not bad_nulls
+        verification = {"checks": checks, "bad_types": bad_types,
+                        "bad_ranges": bad_ranges, "bad_nulls": bad_nulls}
+        if all(checks.values()):
+            return Result("repaired", diagnoses, rows, verification)
+        return Result("rolled_back", diagnoses, None, verification,
+                      reason="verification failed: " + ", ".join(k for k, v in checks.items() if not v))
+
+
+def _number(value: float) -> str:
+    return str(int(value)) if float(value).is_integer() else f"{value:.2f}"
+
+
+def _cast(value: str, dtype: str) -> str:
+    text = value.strip().replace(",", "")
+    if dtype == "int":
+        try:
+            return str(int(round(float(text))))
+        except ValueError:
+            return value
+    if dtype == "float":
+        try:
+            return _number(float(text))
+        except ValueError:
+            return value
+    return value
+
+
+def _reformat_date(value: str) -> str:
+    """DD/MM/YYYY -> YYYY-MM-DD. Only called after the detector saw that shape."""
+    parts = value.split("/")
+    if len(parts) == 3:
+        day, month, year = parts
+        return f"{year}-{month}-{day}"
+    return value
+
+
+def _coerce(values: list[str], dtype: str):
+    typed = []
+    for value in values:
+        text = str(value).strip().replace(",", "")
+        if text.lower() in NULL_TOKENS:
+            continue
+        try:
+            if dtype in ("int", "float"):
+                typed.append(float(text))
+            else:
+                typed.append(text)
+        except ValueError:
+            return [], False
+    if not typed and values:
+        return [], False
+    return typed, True

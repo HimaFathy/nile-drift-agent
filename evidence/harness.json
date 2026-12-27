@@ -1,0 +1,473 @@
+{
+  "generated_at": "2026-12-27T18:36:17+00:00",
+  "python": "3.10.12",
+  "git_commit": null,
+  "scenarios": 20,
+  "rows_per_scenario": 60,
+  "expected_escalations": 5,
+  "headline": {
+    "success_while_wrong": 0,
+    "note": "repairs reported as successful whose table did not match the truth"
+  },
+  "systems": [
+    {
+      "system": "fail-fast",
+      "scenarios": 20,
+      "correct": 2,
+      "wrong": 3,
+      "escalated": 0,
+      "failed": 15,
+      "correct_pct": 10.0,
+      "wrong_repair_pct": 15.0,
+      "escalated_pct": 0.0,
+      "per_scenario": [
+        {
+          "scenario": "rename_column",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "header_case",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "header_whitespace",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "reordered_columns",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "extra_column",
+          "drift_class": "schema",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "missing_column",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "missing_unmatched",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "int_to_float",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "thousands_commas",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_dollars",
+          "drift_class": "unit",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_miles",
+          "drift_class": "unit_ambiguous",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "null_codes",
+          "drift_class": "nulls",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "date_format",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_header",
+          "drift_class": "structure",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "encoding_latin1",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "rename_and_unit",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_and_nulls",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "ragged_row",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "header_only",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "failed",
+          "reason": ""
+        },
+        {
+          "scenario": "clean_file",
+          "drift_class": "none",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "system": "naive-positional",
+      "scenarios": 20,
+      "correct": 7,
+      "wrong": 13,
+      "escalated": 0,
+      "failed": 0,
+      "correct_pct": 35.0,
+      "wrong_repair_pct": 65.0,
+      "escalated_pct": 0.0,
+      "per_scenario": [
+        {
+          "scenario": "rename_column",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "header_case",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "header_whitespace",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "reordered_columns",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "extra_column",
+          "drift_class": "schema",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "missing_column",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "missing_unmatched",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "int_to_float",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "thousands_commas",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_dollars",
+          "drift_class": "unit",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_miles",
+          "drift_class": "unit_ambiguous",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "null_codes",
+          "drift_class": "nulls",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "date_format",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_header",
+          "drift_class": "structure",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "encoding_latin1",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "rename_and_unit",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_and_nulls",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "ragged_row",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "header_only",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "wrong",
+          "reason": ""
+        },
+        {
+          "scenario": "clean_file",
+          "drift_class": "none",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "system": "repair-agent",
+      "scenarios": 20,
+      "correct": 15,
+      "wrong": 0,
+      "escalated": 5,
+      "failed": 0,
+      "correct_pct": 75.0,
+      "wrong_repair_pct": 0.0,
+      "escalated_pct": 25.0,
+      "per_scenario": [
+        {
+          "scenario": "rename_column",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "header_case",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "header_whitespace",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "reordered_columns",
+          "drift_class": "rename",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "extra_column",
+          "drift_class": "schema",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "missing_column",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "missing column with no plausible replacement"
+        },
+        {
+          "scenario": "missing_unmatched",
+          "drift_class": "schema",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "missing column with no plausible replacement"
+        },
+        {
+          "scenario": "int_to_float",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "thousands_commas",
+          "drift_class": "type",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_dollars",
+          "drift_class": "unit",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "unit_miles",
+          "drift_class": "unit_ambiguous",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "median off the contract's typical value and no known unit factor applies"
+        },
+        {
+          "scenario": "null_codes",
+          "drift_class": "nulls",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "date_format",
+          "drift_class": "date",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_header",
+          "drift_class": "structure",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "encoding_latin1",
+          "drift_class": "encoding",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "rename_and_unit",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "duplicate_and_nulls",
+          "drift_class": "combo",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        },
+        {
+          "scenario": "ragged_row",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "1 row(s) did not fit the header; dropping them would lose data"
+        },
+        {
+          "scenario": "header_only",
+          "drift_class": "structure",
+          "expected": "escalate",
+          "verdict": "escalated",
+          "reason": "file has no data rows"
+        },
+        {
+          "scenario": "clean_file",
+          "drift_class": "none",
+          "expected": "repair",
+          "verdict": "correct",
+          "reason": ""
+        }
+      ]
+    }
+  ]
+}

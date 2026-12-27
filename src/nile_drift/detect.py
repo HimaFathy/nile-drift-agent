@@ -1,0 +1,78 @@
+"""Compare a file profile against the contract and list what is wrong."""
+from __future__ import annotations
+
+import difflib
+from dataclasses import dataclass
+
+from .contract import Column, Contract
+from .profile import ColumnProfile, FileProfile
+
+
+@dataclass
+class Signal:
+    kind: str                 # missing_column | extra_column | dtype_mismatch |
+                              # range_shift | null_spike | duplicate_header |
+                              # encoding | pattern_break
+    column: str | None
+    detail: str
+
+
+def name_similarity(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
+    signals: list[Signal] = []
+    if profile.header_duplicated:
+        signals.append(Signal("duplicate_header", None, "first data row repeats the header"))
+    if profile.encoding_used != "utf-8":
+        signals.append(Signal("encoding", None, f"decoded as {profile.encoding_used}"))
+
+    present = profile.by_name()
+    contract_by_name = contract.by_name()
+    for name, column in contract_by_name.items():
+        prof = present.get(name)
+        if prof is None:
+            signals.append(Signal("missing_column", name, "contract column absent from file"))
+            continue
+        if not _dtype_ok(column, prof):
+            signals.append(Signal("dtype_mismatch", name,
+                                  f"expected {column.dtype}, file looks like {prof.inferred_dtype}"))
+        if column.dtype == "date" and prof.date_format == "dmy":
+            signals.append(Signal("date_format", name, "dates are DD/MM/YYYY, contract wants ISO"))
+        # A non-empty null code ("NA", "-", "null") is drift on its own: the
+        # contract says empty, and the string also breaks downstream casts.
+        if prof.coded_nulls:
+            signals.append(Signal("null_codes", name,
+                                  f"{prof.coded_nulls} cells hold a null code instead of an empty value"))
+        if prof.null_rate > column.null_rate_max:
+            signals.append(Signal("null_spike", name,
+                                  f"null rate {prof.null_rate:.3f} above {column.null_rate_max}"))
+        if column.minimum is not None and prof.min_value is not None and prof.min_value < column.minimum:
+            signals.append(Signal("range_shift", name,
+                                  f"min {prof.min_value} below contract minimum {column.minimum}"))
+        if column.maximum is not None and prof.max_value is not None and prof.max_value > column.maximum:
+            signals.append(Signal("range_shift", name,
+                                  f"max {prof.max_value} above contract maximum {column.maximum}"))
+        # A unit change (cents -> dollars, km -> miles) stays inside the hard
+        # range, so the only visible trace is a shifted distribution.
+        if column.typical_median and prof.median:
+            ratio = prof.median / column.typical_median
+            if ratio < 0.8 or ratio > 1.25:
+                signals.append(Signal("distribution_shift", name,
+                                      f"median {prof.median:g} is {ratio:.2f}x the contract typical "
+                                      f"{column.typical_median:g}"))
+    for name in present:
+        if name not in contract_by_name:
+            signals.append(Signal("extra_column", name, "column not in contract"))
+    return signals
+
+
+def _dtype_ok(column: Column, prof: ColumnProfile) -> bool:
+    if column.dtype == "int":
+        return prof.inferred_dtype in ("int",)
+    if column.dtype == "float":
+        return prof.inferred_dtype in ("float", "int")
+    if column.dtype == "date":
+        return prof.inferred_dtype == "date"
+    return prof.inferred_dtype in ("text", "date", "int", "float")
