@@ -102,6 +102,22 @@ def diagnose(contract: Contract, profile: FileProfile, signals: list[Signal]) ->
                 out.append(Diagnosis("escalate", signal.column, None, confidence=0.9,
                                      evidence=[signal.detail],
                                      reason="median off the contract's typical value and no known unit factor applies"))
+        elif signal.kind == "bom":
+            out.append(Diagnosis("strip_bom", None, None, confidence=0.99,
+                                 evidence=[signal.detail], reason="byte-order mark leaks into the first header"))
+        elif signal.kind == "delimiter":
+            out.append(Diagnosis("sniff_delimiter", None, None, confidence=0.95,
+                                 evidence=[signal.detail], reason="delimiter is not a comma"))
+        elif signal.kind == "case_normalise":
+            out.append(Diagnosis("lower_text", signal.column, signal.column, confidence=0.9,
+                                 evidence=[signal.detail], reason="values are upper-case"))
+        elif signal.kind in ("pattern_break", "ambiguous_date"):
+            out.append(Diagnosis("escalate", signal.column, None, confidence=0.95,
+                                 evidence=[signal.detail],
+                                 reason="values break the contract and no rule explains them"))
+        elif signal.kind == "datetime":
+            out.append(Diagnosis("date_reformat", signal.column, signal.column, confidence=0.9,
+                                 evidence=[signal.detail], reason="time component is dropped, date kept"))
         elif signal.kind == "null_codes":
             out.append(Diagnosis("null_normalise", signal.column, signal.column, confidence=0.9,
                                  evidence=[signal.detail], reason="null-coded strings instead of empty values"))

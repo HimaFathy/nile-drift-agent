@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import csv
 import io
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -67,7 +69,12 @@ class RepairAgent:
         text = Path(path).read_text(encoding="utf-8", errors="replace")
         if any(d.action == "redecode" for d in diagnoses):
             text = Path(path).read_bytes().decode("latin-1")
-        reader = list(csv.reader(io.StringIO(text)))
+        text = text.lstrip("\ufeff")
+        delimiter = "," if any(d.action == "sniff_delimiter" for d in diagnoses) else ","
+        if any(d.action == "sniff_delimiter" for d in diagnoses):
+            from .profile import _delimiter
+            delimiter = _delimiter(text)
+        reader = list(csv.reader(io.StringIO(text), delimiter=delimiter))
         header, body = reader[0], reader[1:]
         if any(d.action == "drop_duplicate_header" for d in diagnoses) and body:
             body = body[1:]
@@ -78,6 +85,7 @@ class RepairAgent:
         casts = {d.column for d in diagnoses if d.action == "cast"}
         dates = {d.column for d in diagnoses if d.action == "date_reformat"}
         normalise = {d.column for d in diagnoses if d.action == "null_normalise"}
+        lowered = {d.column for d in diagnoses if d.action == "lower_text"}
 
         out, dropped = [], 0
         for raw in body:
@@ -92,12 +100,16 @@ class RepairAgent:
                 if name in drop and key not in self.contract.by_name():
                     continue
                 row[key] = value
+            row = {k: unicodedata.normalize("NFC", v).strip() for k, v in row.items()}
+            for column in lowered:
+                if column in row:
+                    row[column] = row[column].lower()
             for column in normalise:
                 if column in row and row[column].strip().lower() in NULL_TOKENS:
                     row[column] = ""
             for column, factor in scale.items():
                 if column in row and row[column].strip():
-                    row[column] = _number(float(row[column].replace(",", "")) * factor)
+                    row[column] = _number(_numeric(row[column]) * factor)
             for column in casts:
                 if column in row and row[column].strip():
                     row[column] = _cast(row[column], self.contract.by_name()[column].dtype)
@@ -139,12 +151,23 @@ class RepairAgent:
                       reason="verification failed: " + ", ".join(k for k, v in checks.items() if not v))
 
 
+def _numeric(value: str) -> float:
+    """Parse a number that may carry a currency prefix, commas or spaces."""
+    cleaned = re.sub(r"[^0-9eE+\-.]", "", value.replace(",", ""))
+    return float(cleaned)
+
+
 def _number(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else f"{value:.2f}"
 
 
 def _cast(value: str, dtype: str) -> str:
     text = value.strip().replace(",", "")
+    if dtype in ("int", "float"):
+        try:
+            return _number(_numeric(text)) if dtype == "int" else _number(_numeric(text))
+        except ValueError:
+            return value
     if dtype == "int":
         try:
             return str(int(round(float(text))))
@@ -159,7 +182,9 @@ def _cast(value: str, dtype: str) -> str:
 
 
 def _reformat_date(value: str) -> str:
-    """DD/MM/YYYY -> YYYY-MM-DD. Only called after the detector saw that shape."""
+    """DD/MM/YYYY -> YYYY-MM-DD, or ISO datetime -> ISO date."""
+    if len(value) > 10 and value[4] == "-" and (value[10] in "T "):
+        return value[:10]
     parts = value.split("/")
     if len(parts) == 3:
         day, month, year = parts

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import difflib
+import re
 from dataclasses import dataclass
 
 from .contract import Column, Contract
@@ -25,6 +26,10 @@ def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
     signals: list[Signal] = []
     if profile.header_duplicated:
         signals.append(Signal("duplicate_header", None, "first data row repeats the header"))
+    if profile.bom:
+        signals.append(Signal("bom", None, "file starts with a UTF-8 byte-order mark"))
+    if profile.delimiter != ",":
+        signals.append(Signal("delimiter", None, f"fields are separated by {profile.delimiter!r}"))
     if profile.encoding_used != "utf-8":
         signals.append(Signal("encoding", None, f"decoded as {profile.encoding_used}"))
 
@@ -40,8 +45,19 @@ def detect(contract: Contract, profile: FileProfile) -> list[Signal]:
                                   f"expected {column.dtype}, file looks like {prof.inferred_dtype}"))
         if column.dtype == "date" and prof.date_format == "dmy":
             signals.append(Signal("date_format", name, "dates are DD/MM/YYYY, contract wants ISO"))
+        if column.dtype == "date" and prof.date_format == "iso_datetime":
+            signals.append(Signal("datetime", name, "dates carry a time component"))
+        if column.dtype == "date" and prof.inferred_dtype in ("int", "float"):
+            signals.append(Signal("ambiguous_date", name, "date column holds numbers: serial date or id?"))
         # A non-empty null code ("NA", "-", "null") is drift on its own: the
         # contract says empty, and the string also breaks downstream casts.
+        if column.pattern and prof.samples:
+            bad = [s for s in prof.samples if not re.match(column.pattern, s.strip())]
+            if bad and not all(re.match(column.pattern, s.strip().lower()) for s in bad):
+                signals.append(Signal("pattern_break", name,
+                                      f"{len(bad)}/{len(prof.samples)} samples break the contract pattern"))
+            elif bad:
+                signals.append(Signal("case_normalise", name, "text is upper-case, contract pattern is lower-case"))
         if prof.coded_nulls:
             signals.append(Signal("null_codes", name,
                                   f"{prof.coded_nulls} cells hold a null code instead of an empty value"))

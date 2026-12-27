@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-27T18:36:33+00:00",
+  "generated_at": "2026-12-27T18:49:31+00:00",
   "python": "3.10.12",
-  "git_commit": "ad30a81",
+  "git_commit": "d27164e",
   "scenarios": 20,
   "rows_per_scenario": 60,
   "expected_escalations": 5,

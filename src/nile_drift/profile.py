@@ -29,6 +29,7 @@ class FileProfile:
     rows: int
     header_duplicated: bool = False
     encoding_used: str = "utf-8"
+    bom: bool = False
     delimiter: str = ","
     notes: list[str] = field(default_factory=list)
 
@@ -69,18 +70,29 @@ def _median(values: list[str]) -> float | None:
     return nums[mid] if len(nums) % 2 else (nums[mid - 1] + nums[mid]) / 2
 
 
+def _delimiter(text: str) -> str:
+    first = text.splitlines()[0] if text.splitlines() else ""
+    counts = {d: first.count(d) for d in (",", ";", "\t", "|")}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else ","
+
+
 def _date_format(values: list[str]) -> str | None:
     present = [v.strip() for v in values if v.strip().lower() not in NULL_TOKENS]
     if not present:
         return None
     if all(re.match(r"^\d{4}-\d{2}-\d{2}$", v) for v in present):
         return "iso"
+    if all(re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", v) for v in present):
+        return "iso_datetime"
     if all(re.match(r"^\d{2}/\d{2}/\d{4}$", v) for v in present):
         return "dmy"
     return None
 
 
 def _clean_header(name: str) -> str:
+    name = name.replace("\ufeff", "")
+    name = re.sub(r"\([^)]*\)", "", name)          # "Amount (Cents)" -> "Amount"
     return re.sub(r"[^a-z0-9_]+", "_", name.strip().lower()).strip("_")
 
 
@@ -92,7 +104,10 @@ def profile_csv(path: str | Path) -> FileProfile:
     except UnicodeDecodeError:
         encoding = "latin-1"
         text = raw.decode("latin-1")
-    rows = list(csv.reader(io.StringIO(text)))
+    bom = text.startswith("\ufeff")
+    text = text.lstrip("\ufeff")
+    delimiter = _delimiter(text)
+    rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
     if not rows:
         return FileProfile(columns=[], rows=0, encoding_used=encoding)
     header, body = rows[0], rows[1:]
@@ -126,4 +141,5 @@ def profile_csv(path: str | Path) -> FileProfile:
             coded_nulls=sum(1 for v in values if v.strip() and v.strip().lower() in NULL_TOKENS),
         ))
     return FileProfile(columns=columns, rows=len(body), header_duplicated=duplicated,
-                       encoding_used=encoding, notes=[f"{len(header)} columns"])
+                       encoding_used=encoding, bom=bom, delimiter=delimiter,
+                       notes=[f"{len(header)} columns"])

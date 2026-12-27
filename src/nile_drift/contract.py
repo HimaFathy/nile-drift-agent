@@ -39,7 +39,7 @@ ORDERS = Contract(
     name="orders",
     columns=(
         Column("order_id", "int", minimum=1),
-        Column("customer", "text", pattern=r"^[A-Z][a-z]+ [A-Z][a-z]+$"),
+        Column("customer", "text", pattern=r"^[A-Z][\w'-]+ [A-Z][\w'-]+$"),
         Column("amount_cents", "int", unit="cents", minimum=0, maximum=5_000_000, typical_median=133965),
         Column("distance_km", "float", unit="km", minimum=0, maximum=200, typical_median=19.805),
         Column("created_at", "date"),
